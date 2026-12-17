@@ -24,26 +24,21 @@ or
 python3 -m pip install -U git+https://github.com/dmcken/video_processing_utils.git
 ```
 
-### Installation via pipx
+### Installation via uv
 
-pipx can manage the environments for you, install directions available [here](https://pipx.pypa.io/stable/).
+uv can manage the environments for you, install directions available [here](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-pipx install git+https://github.com/dmcken/video_processing_utils.git
+uv tool install git+https://github.com/dmcken/video_processing_utils.git
 ```
 
 Output:
 
 ```bash
-  installed package video_processing_utils 0.0.21, installed using Python 3.12.3
-  These apps are now globally available
-    - vucheck
-    - vuconcat
-    - vucontainer
-    - vuconvert
-    - vudupcheck
-    - vuembedsub
+Installed 6 executables: vucheck, vuconcat, vucontainer, vuconvert, vudupcheck, vuembedsub
 ```
+
+To upgrade later, run `uv tool upgrade video_processing_utils`.
 
 ## Commands Exposed
 
