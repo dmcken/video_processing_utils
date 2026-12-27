@@ -53,6 +53,18 @@ Most commands are prefixed with vu (video utilities) and their role.
 | vudupcheck | Scan a media library and report likely-duplicate videos (different resolution/bitrate/codec, or the same content with an intro/outro added) for manual review. Never deletes anything. |
 | vuembedsub | Embed external subtitle files (e.g. .srt) into a .mkv as new subtitle tracks, without re-encoding and without touching any subtitles already in the file. |
 
+### Keeping originals with vuconvert
+
+```bash
+vuconvert --path ./videos --recursive --keep-original
+```
+
+By default, a successful conversion replaces the original. With
+`--keep-original`, the converted file is saved alongside the source.
+If the output name is taken, `vuconvert` uses the next available suffix.
+For example, converting `clip.mp4` writes `clip-1.mp4`, or `clip-2.mp4`
+if the first copy already exists.
+
 ### vuembedsub usage
 
 ```bash

@@ -520,9 +520,13 @@ def process_file(filename: str, args: argparse.Namespace, delete_orig: bool = Tr
         logger.info(f"Size old:'{size_old:,}', new: '{size_new:,}' -> " +
             f"Diff: {file_difference:,} ({file_difference / size_old * 100:.2f}%)")
 
-        if delete_orig:
-            os.remove(filename)
+        if not delete_orig:
+            # The numbered output is final here. Renaming it back would
+            # overwrite the source on platforms that allow replacement.
+            logger.info("Kept '%s', wrote '%s'", filename, new_file_name)
+            return size_new  # Both files count towards directory size.
 
+        os.remove(filename)
         if tmp_file:
             os.rename(new_file_name, filename)
 
@@ -560,7 +564,7 @@ def process_dir(args: argparse.Namespace) -> int:
 
     for filename in sorted(os.listdir('.')):
         try:
-            file_difference = process_file(filename, args)
+            file_difference = process_file(filename, args, delete_orig=not args.keep_original)
             dir_space_difference += file_difference
         except SkipFile as exc:
             logger.debug(f"Skipping {filename} for reason {exc}")
@@ -610,6 +614,12 @@ def parse_args():
         default='.'
     )
     parser.add_argument('-r', '--recursive', action='store_true')
+    parser.add_argument(
+        '--keep-original',
+        action='store_true',
+        help='Keep the source file and write the conversion alongside it, '
+             'adding a numeric suffix if the output name is taken.',
+    )
     parser.add_argument(
         '-v', '--video',
         default='x265',
