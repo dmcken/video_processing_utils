@@ -1,4 +1,5 @@
 """Exercise vuconvert on temporary videos using ffmpeg and ffprobe on PATH."""
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -31,6 +32,11 @@ def codec(path):
     ], text=True).strip()
 
 
+def snapshot(root):
+    return {path: (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mtime_ns)
+            for path in root.rglob("*") if path.is_file()}
+
+
 class KeepOriginalTest(unittest.TestCase):
     def test_keep_original_recursively(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -49,6 +55,31 @@ class KeepOriginalTest(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), data, path)
             for path in (root / "clip-2.mp4", nested / "movie-1.mkv", nested / "other.mp4"):
                 self.assertEqual(codec(path), "h264", path)
+
+            first_run = snapshot(root)
+            convert(root, "--recursive", "--keep-original")
+            self.assertEqual(snapshot(root), first_run)
+
+    def test_keep_original_checks_past_gaps_and_incomplete_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "take [2].avi"
+            output = root / "take [2].mp4"
+            make_clip(source)
+            convert(root, "--keep-original")
+            output.rename(root / "take [2]-3.mp4")
+            output.write_bytes(b"incomplete")
+
+            first_run = snapshot(root)
+            convert(root, "--keep-original")
+            self.assertEqual(snapshot(root), first_run)
+
+            # Replacing the source invalidates the previous conversion.
+            source.unlink()
+            make_clip(source, "mjpeg")
+            convert(root, "--keep-original")
+            self.assertEqual(codec(root / "take [2]-1.mp4"), "h264")
+            self.assertEqual(output.read_bytes(), b"incomplete")
 
     def test_replace_by_default(self):
         with tempfile.TemporaryDirectory() as directory:

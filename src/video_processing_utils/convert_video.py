@@ -19,6 +19,7 @@ TODO:
 # Built in
 import argparse
 import datetime
+import hashlib
 import logging
 import multiprocessing
 import os
@@ -216,9 +217,46 @@ def read_total_frames(input_filename: str, full_metadata: dict, video_streams_da
     return total_frames
 
 
+def _index_outputs(filenames: list[str]) -> dict[str, list[str]]:
+    """Group plain and numbered outputs once, including files beyond suffix gaps."""
+    outputs = {}
+    for name in filenames:
+        stem, ext = os.path.splitext(name)
+        if ext not in ('.mp4', '.mkv'):
+            continue
+        outputs.setdefault(name, []).append(name)
+        prefix, sep, suffix = stem.rpartition('-')
+        if sep and suffix.isdecimal():
+            outputs.setdefault(prefix + ext, []).append(name)
+    return outputs
+
+
+def _matches_copy(path: str, marker: str, codec: str, duration: float | None) -> bool:
+    """Require a matching source, a real video stream and a full-length output."""
+    try:
+        data = ffmpeg_utils.fetch_file_data(path)
+        tags = data['format'].get('tags', {})
+        if marker not in (tags.get('encoder'), tags.get('VUCONVERT_SOURCE')):
+            return False
+        # Allow for small timestamp differences between containers.
+        length = float(data['format']['duration'])
+        if length <= 0 or (duration and length + min(0.5, duration * 0.05) < duration):
+            return False
+        return any(
+            stream.get('codec_type') == 'video'
+            and not stream.get('disposition', {}).get('attached_pic')
+            and stream.get('codec_name') == codec
+            for stream in data['streams']
+        )
+    except (ffmpeg.FFmpegError, KeyError, OSError, ValueError):
+        # A broken candidate should not prevent processing the original.
+        return False
+
+
 def transcode_file_ffmpeg(input_filename: str, output_filename: str,
                           video_codec: str='libx265', audio_codec: str='aac',
                           best_effort: bool=False,
+                          kept_outputs: list[str] | None = None,
                           ) -> None:
     """Handle transcoding a single file (using the ffmpeg module).
 
@@ -236,6 +274,7 @@ def transcode_file_ffmpeg(input_filename: str, output_filename: str,
             and irreversible once the original is deleted, so it defaults to
             False - the file is skipped (original left untouched) unless
             explicitly opted into. Defaults to False.
+        kept_outputs: Possible earlier conversions, or None in replacement mode.
 
     Raises:
         SkipFile: Raised if the input file is missing.
@@ -260,6 +299,24 @@ def transcode_file_ffmpeg(input_filename: str, output_filename: str,
         source_duration_seconds = float(full_metadata['format']['duration'])
     except (KeyError, ValueError):
         source_duration_seconds = None
+
+    source_tag = None
+    if kept_outputs is not None:
+        # Two unrelated clips can have the same stem, duration and codec.
+        # Identify this source version without reading the whole video again.
+        stat = os.stat(input_filename)
+        identity = f"{os.path.basename(input_filename)}:{stat.st_size}:{stat.st_mtime_ns}"
+        marker = 'vuconvert-' + hashlib.sha256(os.fsencode(identity)).hexdigest()[:24]
+        codec = {'libx264': 'h264', 'libx265': 'hevc'}.get(video_codec, video_codec)
+        for path in kept_outputs:
+            if path == input_filename or not os.path.isfile(path):
+                continue
+            if _matches_copy(path, marker, codec, source_duration_seconds):
+                raise SkipFile(f"Already converted to '{path}'")
+        # MP4 exposes encoding_tool as 'encoder' through ffprobe. Matroska
+        # supports a custom tag and uppercases its key.
+        key = 'encoding_tool' if output_filename.endswith('.mp4') else 'VUCONVERT_SOURCE'
+        source_tag = f"{key}={marker}"
 
     # Fetch the video_formats
     video_formats = list(map(lambda x: x['codec_name'], video_streams_data))
@@ -316,6 +373,9 @@ def transcode_file_ffmpeg(input_filename: str, output_filename: str,
 
     def run_transcode(output_options: dict, map_spec: list[str]) -> None:
         start_time = time.monotonic()
+
+        if source_tag:
+            output_options['metadata'] = source_tag
 
         transcode_cmd = ffmpeg.FFmpeg().\
             option("y").\
@@ -468,7 +528,9 @@ def transcode_file_ffmpeg(input_filename: str, output_filename: str,
             )
     raise errors[-1][1] from errors[0][1]
 
-def process_file(filename: str, args: argparse.Namespace, delete_orig: bool = True, ) -> int:
+
+def process_file(filename: str, args: argparse.Namespace, delete_orig: bool = True,
+                 outputs: dict[str, list[str]] | None = None) -> int:
     '''
     Process a single file to h265
     '''
@@ -505,11 +567,18 @@ def process_file(filename: str, args: argparse.Namespace, delete_orig: bool = Tr
             output_extension
         )
 
+        kept_outputs = None
+        if not delete_orig:
+            if outputs is None:
+                outputs = _index_outputs(os.listdir('.'))
+            kept_outputs = outputs.get(f"{fileprefix}.{output_extension}", [])
+
         transcode_file_ffmpeg(
             filename, new_file_name,
             video_codec=ffmpeg_utils.codec_map[args.video_codec]['codec'],
             audio_codec=args.audio,
             best_effort=args.best_effort,
+            kept_outputs=kept_outputs,
         )
 
         size_old = os.path.getsize(filename)
@@ -562,9 +631,12 @@ def process_dir(args: argparse.Namespace) -> int:
 
     dir_space_difference = 0
 
-    for filename in sorted(os.listdir('.')):
+    filenames = sorted(os.listdir('.'))
+    outputs = _index_outputs(filenames) if args.keep_original else None
+    for filename in filenames:
         try:
-            file_difference = process_file(filename, args, delete_orig=not args.keep_original)
+            file_difference = process_file(filename, args, delete_orig=not args.keep_original,
+                                           outputs=outputs)
             dir_space_difference += file_difference
         except SkipFile as exc:
             logger.debug(f"Skipping {filename} for reason {exc}")

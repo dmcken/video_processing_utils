@@ -65,6 +65,12 @@ If the output name is taken, `vuconvert` uses the next available suffix.
 For example, converting `clip.mp4` writes `clip-1.mp4`, or `clip-2.mp4`
 if the first copy already exists.
 
+On re-runs, `--keep-original` skips a source when the plain or a numbered
+output has the requested video codec, a matching source tag and the expected
+duration. The tag identifies the original by name, size and modification time.
+Older, untagged files are left alone and may cause one extra conversion.
+In this mode, `Dir difference` and `Total difference` count bytes added.
+
 ### vuembedsub usage
 
 ```bash
