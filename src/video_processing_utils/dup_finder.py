@@ -126,7 +126,7 @@ def compute_frame_hash_sequence(path: str, sample_interval_seconds: float) -> li
             is a `HASH_BITS`-bit integer.
     """
     fps = 1.0 / sample_interval_seconds
-    cmd = ffmpeg.FFmpeg().option('v', 'error').input(path).output(
+    cmd = ffmpeg.FFmpeg(executable=utils.ffmpeg_path()).option('v', 'error').input(path).output(
         'pipe:1',
         {
             'vf': f'fps={fps},scale={FRAME_HASH_WIDTH}:{FRAME_HASH_HEIGHT}:flags=bilinear',

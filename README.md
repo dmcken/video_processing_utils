@@ -4,8 +4,21 @@ General video processing utilities (mostly using ffmpeg).
 ## Install:
 
 ### Prerequisites
-* We assume ffmpeg + ffprobe are installed and are on the path.
+* Install `ffmpeg` and `ffprobe` on your `PATH`, or use a local build as described below.
 * `vuembedsub` additionally requires `mkvmerge` (from [mkvtoolnix](https://mkvtoolnix.download/)) on the path.
+
+### Using a local FFmpeg build
+
+To use a separate static build without changing the system installation,
+set `VU_FFMPEG_DIR` to the absolute directory containing both executables:
+
+```bash
+VU_FFMPEG_DIR=/opt/ffmpeg/bin vucheck '*.mp4'
+```
+
+In PowerShell, set `$env:VU_FFMPEG_DIR = 'C:\Tools\ffmpeg\bin'` before running
+a command. A missing executable in that directory is an error. Unset the
+variable to use `PATH` again. This setting does not affect `mkvmerge`.
 
 ### Prerequisites (win 11)
 

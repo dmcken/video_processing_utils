@@ -15,6 +15,9 @@ import tempfile
 # External imports
 import ffmpeg
 
+# Local imports
+from . import utils
+
 logger = logging.getLogger(__name__)
 
 codec_map = {
@@ -74,7 +77,7 @@ def fetch_file_metadata(filename: str) -> str:
     # See the comment in fetch_file_data() - '-v error' avoids a
     # UnicodeDecodeError from ffmpeg-python on files whose metadata tags get
     # truncated mid-character in the (otherwise unused) stderr info banner.
-    cmd = ffmpeg.FFmpeg().option("v", "error").input(
+    cmd = ffmpeg.FFmpeg(executable=utils.ffmpeg_path()).option("v", "error").input(
             filename
         ).output(
             '-', {'f': 'ffmetadata'}
@@ -110,7 +113,7 @@ def fetch_file_data(filename: str) -> dict:
     # sequence cut in half; the ffmpeg-python library decodes stderr lines
     # strictly as UTF-8, so a file with such a tag would otherwise crash
     # this call with a UnicodeDecodeError instead of returning its metadata.
-    cmd = ffmpeg.FFmpeg(executable="ffprobe").option("v", "error").input(
+    cmd = ffmpeg.FFmpeg(executable=utils.ffmpeg_path("ffprobe")).option("v", "error").input(
         filename,
         print_format="json",
         show_chapters=None,
@@ -273,7 +276,7 @@ title={chapter_name}
         fp_metadata.close()
 
         # Main concat call
-        cmd = ffmpeg.FFmpeg()
+        cmd = ffmpeg.FFmpeg(executable=utils.ffmpeg_path())
 
         if over_write is True:
             cmd = cmd.option('y')

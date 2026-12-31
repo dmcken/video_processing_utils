@@ -72,7 +72,7 @@ def process_dir(base_path: str = '.', recursive: bool = False,
             logger.info(f"Output file: {out_file} exists, skipping")
             continue
 
-        ffmpeg_run = ffmpeg.FFmpeg().\
+        ffmpeg_run = ffmpeg.FFmpeg(executable=utils.ffmpeg_path()).\
             input(curr_file).\
             option('n').\
             option('v', 'error').\
