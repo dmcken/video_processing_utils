@@ -117,7 +117,7 @@ def main() -> None:
     for curr_file in glob.glob(search_regex, recursive=args.recursive):
         errors_count = 0
 
-        ffmpeg_cmd = ['ffmpeg', '-v', 'error', '-i', curr_file, '-f', 'null', '-']
+        ffmpeg_cmd = [utils.ffmpeg_path(), '-v', 'error', '-i', curr_file, '-f', 'null', '-']
 
         with subprocess.Popen(
             ffmpeg_cmd,

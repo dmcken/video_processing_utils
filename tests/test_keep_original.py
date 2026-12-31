@@ -2,10 +2,12 @@
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 def make_clip(path, codec="mpeg4"):
@@ -38,6 +40,24 @@ def snapshot(root):
 
 
 class KeepOriginalTest(unittest.TestCase):
+    def test_local_ffmpeg_without_path(self):
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg or not shutil.which("ffprobe", path=os.path.dirname(ffmpeg)):
+            self.skipTest("This test needs ffmpeg and ffprobe in the same directory")
+        bin_dir = Path(ffmpeg).absolute().parent
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            nested = root / "subdir"
+            nested.mkdir()
+            make_clip(nested / "clip.avi")
+
+            with patch.dict(os.environ, {"VU_FFMPEG_DIR": str(bin_dir), "PATH": ""}):
+                convert(root, "--recursive", "--keep-original")
+
+            self.assertEqual(codec(nested / "clip.mp4"), "h264")
+            self.assertEqual(codec(nested / "clip.avi"), "mpeg4")
+
     def test_keep_original_recursively(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

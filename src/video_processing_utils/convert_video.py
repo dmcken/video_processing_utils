@@ -377,7 +377,7 @@ def transcode_file_ffmpeg(input_filename: str, output_filename: str,
         if source_tag:
             output_options['metadata'] = source_tag
 
-        transcode_cmd = ffmpeg.FFmpeg().\
+        transcode_cmd = ffmpeg.FFmpeg(executable=utils.ffmpeg_path()).\
             option("y").\
             option("v", "error").\
             option("stats").\

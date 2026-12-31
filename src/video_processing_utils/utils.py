@@ -8,8 +8,25 @@ functions.
 import argparse
 import logging
 import os
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+def ffmpeg_path(name: str = 'ffmpeg') -> str:
+    """Use the requested local FFmpeg build, or the usual PATH lookup."""
+    directory = os.environ.get('VU_FFMPEG_DIR')
+    if not directory:
+        return name
+
+    # vuconvert changes working directories while walking the media tree.
+    folder = Path(directory).expanduser()
+    if not folder.is_absolute():
+        raise ValueError('VU_FFMPEG_DIR must be an absolute path')
+
+    executable = folder / (f'{name}.exe' if os.name == 'nt' else name)
+    if not executable.is_file():
+        raise FileNotFoundError(f'Could not find {executable} in VU_FFMPEG_DIR')
+    return str(executable)
 
 def setup_logging(args: argparse.Namespace, default_level: int = logging.INFO) -> None:
     """Setup logging for invocation.
